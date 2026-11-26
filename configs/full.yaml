@@ -1,0 +1,61 @@
+# Full run from the plan: two years of trips. Needs ~3 GB of raw Parquet and a machine with 32 GB RAM.
+# Train on 2023-01 – 2024-06, validate on Q3 2024, test on Q4 2024.
+name: full
+data:
+  dataset: yellow
+  months: ["2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06",
+           "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12",
+           "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06",
+           "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12"]
+  raw_dir: data/raw
+  processed_dir: data/processed
+  h3_resolution: 8
+  weather_lat: 40.7128
+  weather_lon: -74.0060
+
+split:
+  train_end: "2024-07-01"
+  val_end: "2024-10-01"
+  test_end: "2025-01-01"
+
+demand:
+  min_zone_trips: 2000
+  quantiles: [0.1, 0.9]
+  lgbm:
+    objective: poisson
+    learning_rate: 0.03
+    num_leaves: 127
+    min_child_samples: 100
+    feature_fraction: 0.9
+    bagging_fraction: 0.9
+    bagging_freq: 1
+    n_estimators: 4000
+    early_stopping_rounds: 150
+
+eta:
+  train_sample: 8000000
+  eval_sample: 1000000
+  lgbm:
+    objective: l1
+    learning_rate: 0.05
+    num_leaves: 511
+    min_child_samples: 200
+    n_estimators: 5000
+    early_stopping_rounds: 150
+  transformer:
+    d_model: 96
+    n_heads: 4
+    n_layers: 3
+    dropout: 0.1
+    batch_size: 4096
+    epochs: 10
+    lr: 0.002
+    weight_decay: 0.0001
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  experiment: mobility-ml-platform
+
+paths:
+  artifacts: artifacts
+  logs: logs

@@ -1,0 +1,58 @@
+# Laptop-sized run: four months of Yellow Taxi trips (~14M rows).
+# Train on Sep 1 – Nov 14, validate on Nov 15 – 30, test on December 2024.
+name: dev
+data:
+  dataset: yellow
+  months: ["2024-09", "2024-10", "2024-11", "2024-12"]
+  raw_dir: data/raw
+  processed_dir: data/processed
+  h3_resolution: 8
+  weather_lat: 40.7128
+  weather_lon: -74.0060
+
+split:
+  train_end: "2024-11-15"
+  val_end: "2024-12-01"
+  test_end: "2025-01-01"
+
+demand:
+  min_zone_trips: 500        # zones with fewer trips in train are excluded from the panel
+  quantiles: [0.1, 0.9]
+  lgbm:
+    objective: poisson
+    learning_rate: 0.05
+    num_leaves: 63
+    min_child_samples: 50
+    feature_fraction: 0.9
+    bagging_fraction: 0.9
+    bagging_freq: 1
+    n_estimators: 2000
+    early_stopping_rounds: 100
+
+eta:
+  train_sample: 1500000
+  eval_sample: 300000
+  lgbm:
+    objective: l1
+    learning_rate: 0.05
+    num_leaves: 255
+    min_child_samples: 100
+    n_estimators: 3000
+    early_stopping_rounds: 100
+  transformer:
+    d_model: 64
+    n_heads: 4
+    n_layers: 2
+    dropout: 0.1
+    batch_size: 2048
+    epochs: 6
+    lr: 0.002
+    weight_decay: 0.0001
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  experiment: mobility-ml-platform
+
+paths:
+  artifacts: artifacts
+  logs: logs
