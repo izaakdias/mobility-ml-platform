@@ -1,0 +1,81 @@
+# Full stack. Train first (make data train) so ./artifacts and ./mlflow.db exist, then:
+#   docker compose up --build              api + redis + mlflow + monitor + prometheus + grafana
+#   docker compose run --rm simulator      replay 48h of real December trips (add --inject surge)
+#
+#   API          http://localhost:8000/docs
+#   MLflow       http://localhost:5001
+#   Prometheus   http://localhost:9090
+#   Grafana      http://localhost:3000   (anonymous viewer, dashboard "Mobility ML")
+
+x-app: &app
+  build: .
+  image: mobility-ml-platform:latest
+  environment:
+    REDIS_URL: redis://redis:6379/0
+    MLFLOW_TRACKING_URI: sqlite:////app/mlflow.db
+    MOBILITY_CONFIG: configs/dev.yaml
+  volumes:
+    - ./artifacts:/app/artifacts
+    - ./mlflow.db:/app/mlflow.db
+    - ./mlruns:/app/mlruns
+    - ./data/processed:/app/data/processed:ro
+    - ./logs:/app/logs
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  mlflow:
+    # Same MLflow major/minor as the training client, so the sqlite schema matches.
+    image: python:3.12-slim
+    command: >
+      sh -c "pip install -q 'mlflow==3.18.*' && mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/mlruns"
+    volumes:
+      - ./mlflow.db:/mlflow/mlflow.db
+      - ./mlruns:/mlflow/mlruns
+    ports: ["5001:5000"]
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+
+  monitor:
+    <<: *app
+    command: ["mobility", "monitor", "--interval", "15", "--port", "9108"]
+    ports: ["9108:9108"]
+
+  simulator:
+    <<: *app
+    profiles: ["replay"]
+    command: ["mobility", "simulate", "--hours", "48", "--speed", "1800", "--api", "http://api:8000"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mobility.json
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
