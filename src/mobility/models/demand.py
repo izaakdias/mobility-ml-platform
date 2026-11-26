@@ -1,4 +1,4 @@
-"""Demand models: seasonal-naive baseline and LightGBM with quantile bands."""
+"""Demand models: seasonal-naive baseline and LightGBM with a calibrated prediction band."""
 
 from __future__ import annotations
 
@@ -17,16 +17,24 @@ class SeasonalNaive:
 
 
 class LGBMDemand:
-    """Poisson point forecast + two quantile models for an 80% prediction band."""
+    """Poisson point forecast + an 80% band from binned conformal calibration.
+
+    Band: pred + r_q * sqrt(pred + 1), where r_q are empirical quantiles of the Pearson-style
+    residual (y - pred) / sqrt(pred + 1) on the validation window, computed separately for each
+    decile of the predicted value. (Separate LightGBM quantile models were tried first: their
+    gradients carry no magnitude, so the upper band saturated at busy hours. See ADR 0001.)
+    """
 
     name = "lightgbm"
+    N_BINS = 10
 
     def __init__(self, params: dict, quantiles: tuple[float, float] = (0.1, 0.9)):
         self.params = dict(params)
         self.quantiles = tuple(quantiles)
         self.point: lgb.Booster | None = None
-        self.bands: dict[float, lgb.Booster] = {}
         self.best_iteration: int | None = None
+        self.bin_edges: np.ndarray | None = None
+        self.residual_q: np.ndarray | None = None  # shape (n_bins, 2)
 
     def _ds(self, X: pd.DataFrame, y: np.ndarray, ref: lgb.Dataset | None = None) -> lgb.Dataset:
         return lgb.Dataset(
@@ -48,19 +56,31 @@ class LGBMDemand:
             callbacks=[lgb.early_stopping(early, verbose=False)],
         )
         self.best_iteration = self.point.best_iteration
-        for q in self.quantiles:
-            qp = {**base, "objective": "quantile", "alpha": q}
-            self.bands[q] = lgb.train(qp, train, num_boost_round=max(self.best_iteration, 50))
+        self.calibrate(X_val, y_val)
         return self
+
+    def calibrate(self, X: pd.DataFrame, y: np.ndarray) -> None:
+        pred = self.predict(X)
+        resid = (np.asarray(y) - pred) / np.sqrt(pred + 1.0)
+        edges = np.unique(np.quantile(pred, np.linspace(0, 1, self.N_BINS + 1)))
+        edges[0], edges[-1] = -np.inf, np.inf
+        bins = np.clip(np.searchsorted(edges, pred, side="right") - 1, 0, len(edges) - 2)
+        q = np.zeros((len(edges) - 1, 2))
+        for b in range(len(edges) - 1):
+            r = resid[bins == b]
+            q[b] = np.quantile(r, self.quantiles) if len(r) else np.quantile(resid, self.quantiles)
+        self.bin_edges, self.residual_q = edges, q
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         return self.point.predict(X[FEATURES], num_iteration=self.best_iteration)
 
     def predict_interval(self, X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-        lo, hi = (self.bands[q].predict(X[FEATURES]) for q in self.quantiles)
-        mean = self.predict(X)
-        lo, hi = np.minimum(lo, mean), np.maximum(hi, mean)  # quantile models can cross the mean
-        return np.clip(lo, 0, None), hi
+        pred = self.predict(X)
+        bins = np.clip(np.searchsorted(self.bin_edges, pred, side="right") - 1, 0, len(self.residual_q) - 1)
+        scale = np.sqrt(pred + 1.0)
+        lo = pred + self.residual_q[bins, 0] * scale
+        hi = pred + self.residual_q[bins, 1] * scale
+        return np.clip(np.minimum(lo, pred), 0, None), np.maximum(hi, pred)
 
     def feature_importance(self) -> dict[str, float]:
         gain = self.point.feature_importance("gain")
