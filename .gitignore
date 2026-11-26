@@ -4,9 +4,12 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-data/
-artifacts/
-logs/
-mlruns/
-mlflow.db
 .DS_Store
+
+# generated at the repo root only (src/mobility/data is source code)
+/data/
+/artifacts/
+/logs/
+/mlruns/
+/mlartifacts/
+/mlflow.db
