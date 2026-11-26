@@ -23,7 +23,7 @@ train-eta:
 train: train-demand train-eta report
 
 ablation:           ## Transformer ablation study (slow on CPU)
-	$(MOBILITY) ablation
+	$(MOBILITY) ablation --epochs 4 --train-sample 500000
 
 report:             ## regenerate reports/results.md and the charts
 	$(MOBILITY) report

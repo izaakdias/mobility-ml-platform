@@ -19,6 +19,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("train-eta", help="train ETA baselines, LightGBM and Transformer, log to MLflow")
     abl = sub.add_parser("ablation", help="ETA Transformer ablation study")
     abl.add_argument("--epochs", type=int, default=None)
+    abl.add_argument(
+        "--train-sample", type=int, default=None, help="subsample training rows (same for all variants)"
+    )
     sub.add_parser("report", help="rebuild reports/results.md from the latest metrics")
 
     sim = sub.add_parser("simulate", help="replay test-period trips into the online feature store")
@@ -59,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "ablation":
         from mobility.training.ablation import run_ablation
 
-        print(json.dumps(run_ablation(cfg, epochs=args.epochs), indent=2))
+        print(json.dumps(run_ablation(cfg, epochs=args.epochs, train_sample=args.train_sample), indent=2))
     elif args.command == "report":
         from mobility.training.report import write_report
 

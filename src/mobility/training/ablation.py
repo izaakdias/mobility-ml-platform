@@ -25,9 +25,13 @@ VARIANTS = {
 }
 
 
-def run_ablation(cfg: Config, epochs: int | None = None) -> dict:
+def run_ablation(cfg: Config, epochs: int | None = None, train_sample: int | None = None) -> dict:
     _, _, data = prepare_eta_data(cfg)
     (X_tr, y_tr), (X_va, y_va), (X_te, y_te) = data["train"], data["val"], data["test"]
+    if train_sample and train_sample < len(X_tr):
+        # Same subsample for every variant, so differences come from the architecture only.
+        idx = X_tr.sample(n=train_sample, random_state=11).index
+        X_tr, y_tr = X_tr.loc[idx].reset_index(drop=True), y_tr[idx]
     base = TransformerConfig(**cfg["eta"]["transformer"])
     if epochs:
         base = dataclasses.replace(base, epochs=epochs)
@@ -56,5 +60,5 @@ def run_ablation(cfg: Config, epochs: int | None = None) -> dict:
     full = results["full"]["test_mae"]
     for r in results.values():
         r["delta_vs_full_pct"] = round(100 * (r["test_mae"] - full) / full, 2)
-    write_metrics(cfg, "ablation", {"epochs": base.epochs, "results": results})
+    write_metrics(cfg, "ablation", {"epochs": base.epochs, "train_rows": len(X_tr), "results": results})
     return results

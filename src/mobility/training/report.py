@@ -171,7 +171,7 @@ def write_report(cfg: Config) -> str:
     if abl:
         lines += [
             "",
-            f"## Transformer ablation ({abl['epochs']} epochs each)",
+            f"## Transformer ablation ({abl['epochs']} epochs, {abl.get('train_rows', 0):,} training trips per variant)",
             "",
             "| Variant | Test MAE (min) | Δ vs full | Params |",
             "|---|---:|---:|---:|",
