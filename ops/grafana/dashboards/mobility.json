@@ -1,0 +1,59 @@
+{
+  "title": "Mobility ML",
+  "uid": "mobility-ml",
+  "schemaVersion": 39,
+  "time": {"from": "now-30m", "to": "now"},
+  "refresh": "10s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Live demand MAE: model vs seasonal naive",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "mobility_demand_live_mae", "legendFormat": "{{predictor}}"},
+        {"expr": "mobility_demand_validation_mae", "legendFormat": "validation MAE"},
+        {"expr": "1.5 * mobility_demand_validation_mae", "legendFormat": "alert threshold"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Feature drift (PSI)",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [
+        {"color": "green", "value": null}, {"color": "orange", "value": 0.1}, {"color": "red", "value": 0.25}]},
+        "custom": {"thresholdsStyle": {"mode": "line"}}}},
+      "targets": [{"expr": "mobility_feature_psi", "legendFormat": "{{feature}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "API latency p50 / p95",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [
+        {"expr": "histogram_quantile(0.5, sum by (le, endpoint) (rate(mobility_request_seconds_bucket[1m])))", "legendFormat": "p50 {{endpoint}}"},
+        {"expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(mobility_request_seconds_bucket[1m])))", "legendFormat": "p95 {{endpoint}}"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Throughput",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "sum by (model) (rate(mobility_predictions_total[1m]))", "legendFormat": "predictions/s {{model}}"},
+        {"expr": "rate(mobility_trip_events_total[1m])", "legendFormat": "trip events/s"}
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Next-hour forecast, top zones",
+      "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"},
+      "targets": [{"expr": "topk(15, mobility_demand_forecast)", "legendFormat": "zone {{zone_id}}", "instant": true}]
+    }
+  ]
+}

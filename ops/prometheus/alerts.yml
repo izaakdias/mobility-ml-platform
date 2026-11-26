@@ -1,0 +1,33 @@
+groups:
+  - name: mobility-ml
+    rules:
+      - alert: DemandFeatureDrift
+        expr: max by (feature) (mobility_feature_psi{model="demand-forecaster"}) > 0.25
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Feature {{ $labels.feature }} drifted (PSI {{ $value | printf \"%.2f\" }})"
+          runbook: docs/runbook.md#feature-drift
+
+      - alert: DemandModelDegraded
+        expr: mobility_demand_live_mae{predictor="model"} > 1.5 * scalar(mobility_demand_validation_mae)
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Live demand MAE {{ $value | printf \"%.2f\" }} is >1.5x the validation MAE"
+          runbook: docs/runbook.md#degraded-accuracy
+
+      - alert: DemandModelWorseThanNaive
+        expr: mobility_demand_live_mae{predictor="model"} > on() mobility_demand_live_mae{predictor="seasonal_naive"}
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "The model is losing to the seasonal-naive baseline in production"
+          runbook: docs/runbook.md#degraded-accuracy
+
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(mobility_request_seconds_bucket{endpoint="/v1/eta"}[5m]))) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 ETA latency above 50 ms"
