@@ -49,7 +49,10 @@ class ValidationReport:
 
 def _rules(month: str | None) -> list[tuple[str, Callable[[pd.DataFrame], pd.Series]]]:
     rules: list[tuple[str, Callable[[pd.DataFrame], pd.Series]]] = [
-        ("missing_values", lambda d: d[["pickup_ts", "dropoff_ts", "pu", "do", "trip_distance"]].notna().all(axis=1)),
+        (
+            "missing_values",
+            lambda d: d[["pickup_ts", "dropoff_ts", "pu", "do", "trip_distance"]].notna().all(axis=1),
+        ),
     ]
     if month is not None:
         period = pd.Period(month, freq="M")
@@ -62,7 +65,10 @@ def _rules(month: str | None) -> list[tuple[str, Callable[[pd.DataFrame], pd.Ser
     rules += [
         ("unknown_zone", lambda d: d["pu"].between(1, MAX_ZONE_ID) & d["do"].between(1, MAX_ZONE_ID)),
         ("duration_out_of_range", lambda d: d["duration_min"].between(MIN_DURATION_MIN, MAX_DURATION_MIN)),
-        ("distance_out_of_range", lambda d: (d["trip_distance"] > 0) & (d["trip_distance"] < MAX_DISTANCE_MI)),
+        (
+            "distance_out_of_range",
+            lambda d: (d["trip_distance"] > 0) & (d["trip_distance"] < MAX_DISTANCE_MI),
+        ),
         ("implausible_speed", lambda d: d["trip_distance"] / (d["duration_min"] / 60) <= MAX_SPEED_MPH),
     ]
     return rules
@@ -83,7 +89,9 @@ TRIPS_SCHEMA = pa.DataFrameSchema(
 )
 
 
-def clean_trips(raw: pd.DataFrame, source: str, month: str | None = None) -> tuple[pd.DataFrame, ValidationReport]:
+def clean_trips(
+    raw: pd.DataFrame, source: str, month: str | None = None
+) -> tuple[pd.DataFrame, ValidationReport]:
     df = raw[list(RAW_COLUMNS)].rename(columns=RAW_COLUMNS)
     for col in ("pickup_ts", "dropoff_ts"):
         df[col] = pd.to_datetime(df[col]).astype("datetime64[us]")

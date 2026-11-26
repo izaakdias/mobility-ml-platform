@@ -73,7 +73,12 @@ def download_weather(raw_dir: Path, start: str, end: str, lat: float, lon: float
     resp.raise_for_status()
     hourly = resp.json()["hourly"]
     df = pd.DataFrame(hourly).rename(
-        columns={"time": "ts", "temperature_2m": "temp_c", "precipitation": "precip_mm", "wind_speed_10m": "wind_kmh"}
+        columns={
+            "time": "ts",
+            "temperature_2m": "temp_c",
+            "precipitation": "precip_mm",
+            "wind_speed_10m": "wind_kmh",
+        }
     )
     df["ts"] = pd.to_datetime(df["ts"])
     # DST fall-back repeats one local hour; spring-forward skips one. Keep a regular hourly index.
