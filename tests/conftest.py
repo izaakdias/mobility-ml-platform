@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import h3
+
 # LightGBM must load before torch; torch then runs single-threaded (mobility/runtime.py).
 import lightgbm  # noqa: F401, I001
-import h3
 import numpy as np
 import pandas as pd
 import pytest
@@ -32,8 +33,17 @@ def zones_frame() -> pd.DataFrame:
             "borough": ["EWR", "Manhattan", "Queens", "Manhattan", "Manhattan", "Manhattan"],
             "lat": [40.69, 40.72, 40.64, 40.758, 40.759, 40.78],
             "lon": [-74.17, -73.98, -73.78, -73.978, -73.985, -73.95],
-            "h3": [h3.latlng_to_cell(la, lo, 8) for la, lo in ((40.69, -74.17), (40.72, -73.98), (40.64, -73.78),
-                                                                (40.758, -73.978), (40.759, -73.985), (40.78, -73.95))],
+            "h3": [
+                h3.latlng_to_cell(la, lo, 8)
+                for la, lo in (
+                    (40.69, -74.17),
+                    (40.72, -73.98),
+                    (40.64, -73.78),
+                    (40.758, -73.978),
+                    (40.759, -73.985),
+                    (40.78, -73.95),
+                )
+            ],
         }
     )
 

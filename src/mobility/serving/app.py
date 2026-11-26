@@ -98,18 +98,13 @@ class TripEvent(BaseModel):
     pickup_time: datetime
 
 
-def _version_label(path: Path) -> str:
-    name = path.name
-    return name if name.startswith("v") else path.parent.name
-
-
 def load_services(redis_client=None) -> Services:
     root = Path(os.environ.get("MOBILITY_ROOT", Path.cwd()))
     tracking = os.environ.get("MLFLOW_TRACKING_URI")
     local = root / "artifacts" / "bundles"
     tmp = Path(tempfile.mkdtemp(prefix="bundles-"))
-    eta_path = resolve_bundle("eta-model", tracking, local, tmp)
-    demand_path = resolve_bundle("demand-forecaster", tracking, local, tmp)
+    eta_path, eta_version = resolve_bundle("eta-model", tracking, local, tmp)
+    demand_path, demand_version = resolve_bundle("demand-forecaster", tracking, local, tmp)
     if redis_client is None:
         import redis
 
@@ -118,8 +113,8 @@ def load_services(redis_client=None) -> Services:
         eta=Bundle.load(eta_path),
         demand=Bundle.load(demand_path),
         store=OnlineStore(redis_client),
-        eta_version=_version_label(eta_path),
-        demand_version=_version_label(demand_path),
+        eta_version=eta_version,
+        demand_version=demand_version,
     )
     MODEL_INFO.labels("eta-model", svc.eta.meta["kind"]).set(float(svc.eta_version.lstrip("v") or 0))
     MODEL_INFO.labels("demand-forecaster", svc.demand.meta["kind"]).set(

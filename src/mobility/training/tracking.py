@@ -101,8 +101,13 @@ def log_and_register(
     }
 
 
-def resolve_bundle(model_name: str, tracking_uri: str | None, local_root: Path, dst: Path) -> Path:
-    """Find the production bundle: MLflow registry first, local mirror as fallback."""
+def resolve_bundle(
+    model_name: str, tracking_uri: str | None, local_root: Path, dst: Path
+) -> tuple[Path, str]:
+    """Find the production bundle: MLflow registry first, local mirror as fallback.
+
+    Returns the bundle directory and its version label ("v3").
+    """
     if tracking_uri:
         try:
             mlflow.set_tracking_uri(tracking_uri)
@@ -110,13 +115,15 @@ def resolve_bundle(model_name: str, tracking_uri: str | None, local_root: Path, 
             mv = client.get_model_version_by_alias(model_name, PRODUCTION)
             path = mlflow.artifacts.download_artifacts(artifact_uri=mv.source, dst_path=str(dst / model_name))
             log.info("loaded %s v%s from MLflow", model_name, mv.version)
-            return Path(path)
+            return Path(path), f"v{mv.version}"
         except Exception as exc:  # registry unreachable or empty
             log.warning("MLflow lookup for %s failed (%s); using local mirror", model_name, exc)
     pointer = local_root / model_name / "PRODUCTION"
     if not pointer.exists():
         raise FileNotFoundError(f"no production bundle for {model_name}: run training first")
-    return local_root / model_name / pointer.read_text().strip()
+    version = pointer.read_text().strip()
+    log.info("loaded %s %s from local mirror", model_name, version)
+    return local_root / model_name / version, version
 
 
 def write_metrics(cfg: Config, name: str, payload: dict) -> Path:

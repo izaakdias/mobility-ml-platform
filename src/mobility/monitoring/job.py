@@ -112,7 +112,7 @@ def run_monitor(cfg: Config, once: bool, interval: int, port: int) -> None:
     import redis
 
     store = OnlineStore(redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0")))
-    path = resolve_bundle(
+    path, _ = resolve_bundle(
         "demand-forecaster",
         os.environ.get("MLFLOW_TRACKING_URI"),
         cfg.artifacts_dir / "bundles",
