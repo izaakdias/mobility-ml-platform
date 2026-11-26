@@ -35,6 +35,18 @@ FT-Transformer). A `[CLS]` token feeds an MLP head. Target is `log1p(minutes)` w
 estimates the conditional median. Trained for 6 epochs with AdamW + one-cycle schedule; the best
 validation epoch is kept.
 
+## Ablation (500k training trips, 4 epochs per variant)
+
+| Variant | Test MAE | Δ vs full | Train time |
+|---|---:|---:|---:|
+| full | 4.759 | – | 334 s |
+| no zone embeddings | 5.366 | +12.8% | 284 s |
+| no weather | 4.776 | +0.4% | 266 s |
+| one layer | 4.850 | +1.9% | 160 s |
+| no attention (MLP over the same tokens) | 4.633 | −2.6% | 10 s |
+
+Zone embeddings carry the model; self-attention does not earn its cost at this data size.
+
 ## Why LightGBM is served
 * Lower MAE and p90 error on validation (3.94 vs 3.99) and on test.
 * 10x faster to train (2 min vs 22 min on CPU) and simpler to operate.

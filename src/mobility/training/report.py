@@ -173,12 +173,12 @@ def write_report(cfg: Config) -> str:
             "",
             f"## Transformer ablation ({abl['epochs']} epochs, {abl.get('train_rows', 0):,} training trips per variant)",
             "",
-            "| Variant | Test MAE (min) | Δ vs full | Params |",
-            "|---|---:|---:|---:|",
+            "| Variant | Test MAE (min) | Δ vs full | Params | Train time |",
+            "|---|---:|---:|---:|---:|",
         ]
         for name, v in abl["results"].items():
             lines.append(
-                f"| `{name}` | {_fmt(v['test_mae'], 3)} | {v['delta_vs_full_pct']:+.2f}% | {v['params']:,} |"
+                f"| `{name}` | {_fmt(v['test_mae'], 3)} | {v['delta_vs_full_pct']:+.2f}% | {v['params']:,} | {v['fit_seconds']:.0f}s |"
             )
 
     text = "\n".join(lines) + "\n"
